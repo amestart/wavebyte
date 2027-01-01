@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>WaveByte — مشغل الصوت السحابي</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #090d16 65%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 680px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+      background: linear-gradient(90deg, #a78bfa, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sub {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-bottom: 18px;
+    }
+    form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    input[type="url"] {
+      flex: 1;
+      min-width: 220px;
+      height: 46px;
+      border-radius: 14px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #fff;
+      padding: 0 14px;
+      font-size: 0.9rem;
+      outline: none;
+      direction: ltr;
+      text-align: left;
+    }
+    input[type="url"]:focus {
+      border-color: #8b5cf6;
+    }
+    button, .file-btn {
+      height: 46px;
+      padding: 0 20px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(90deg, #7c3aed, #06b6d4);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover, .file-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .file-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      height: 38px;
+      font-size: 0.8rem;
+      padding: 0 14px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .badge {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      background: rgba(139, 92, 246, 0.18);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+    .player-box {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 18px;
+      overflow: hidden;
+      min-height: 110px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .player-box iframe {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: 0;
+      border-radius: 12px;
+    }
+    .player-box iframe.tall {
+      aspect-ratio: auto;
+      height: 460px;
+      max-width: 360px;
+    }
+    audio {
+      width: 100%;
+      margin-top: 8px;
+    }
+    .msg {
+      color: #94a3b8;
+      font-size: 0.88rem;
+      text-align: center;
+      line-height: 1.7;
+    }
+    .err {
+      color: #fda4af;
+      font-size: 0.85rem;
+      margin-top: 8px;
+      text-align: center;
+    }
+    .footer {
+      margin-top: 16px;
+      font-size: 0.78rem;
+      color: #64748b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>WaveByte</h1>
+    <p class="sub">مشغل سريع لروابط YouTube و TikTok و Instagram وملفات MP3</p>
+
+    <form id="form">
+      <input id="urlInput" type="url" placeholder="https://www.youtube.com/watch?v=..." required />
+      <button type="submit">تشغيل</button>
+    </form>
+
+    <div class="row">
+      <span id="status" class="badge">جاهز للتشغيل</span>
+      <label class="file-btn" for="localFile">أو اختر ملف MP3 من جهازك</label>
+      <input id="localFile" type="file" accept="audio/*" hidden />
+    </div>
+
+    <div id="playerBox" class="player-box">
+      <p class="msg">الصق أي رابط في الأعلى واضغط <strong>تشغيل</strong> ليظهر المشغل هنا فوراً.</p>
+    </div>
+
+    <p class="footer">WaveByte Cloud Player</p>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    const urlInput = document.getElementById('urlInput');
+    const playerBox = document.getElementById('playerBox');
+    const status = document.getElementById('status');
+    const localFile = document.getElementById('localFile');
+
+    function getYouTubeId(url) {
+      try {
+        const u = new URL(url);
+        if (u.hostname.includes('youtu.be')) {
+          return u.pathname.split('/').filter(Boolean)[0] || null;
+        }
+        if (u.hostname.includes('youtube.com')) {
+          if (u.pathname.startsWith('/shorts/') || u.pathname.startsWith('/embed/') || u.pathname.startsWith('/live/')) {
+            return u.pathname.split('/')[2] || null;
+          }
+          return u.searchParams.get('v');
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function playUrl(raw) {
+      const url = raw.trim();
+      if (!url) return;
+      playerBox.innerHTML = '';
+
+      // YouTube
+      const ytId = getYouTubeId(url);
+      if (ytId) {
+        status.textContent = 'YouTube';
+        const iframe = document.createElement('iframe');
+        const params = new URLSearchParams({ autoplay: '1', rel: '0', playsinline: '1' });
+        if (/^https?:\/\//.test(window.location.origin)) {
+          params.set('origin', window.location.origin);
+        }
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?${params.toString()}`;
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        iframe.allowFullscreen = true;
+        playerBox.appendChild(iframe);
+        return;
+      }
+
+      // TikTok
+      if (url.includes('tiktok.com')) {
+        const m = url.match(/\/video\/(\d+)/);
+        if (m) {
+          status.textContent = 'TikTok';
+          const iframe = document.createElement('iframe');
+          iframe.className = 'tall';
+          iframe.src = `https://www.tiktok.com/embed/v2/${m[1]}`;
+          iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+          iframe.allow = 'autoplay; encrypted-media';
+          playerBox.appendChild(iframe);
+          return;
+        }
+      }
+
+      // Instagram
+      if (url.includes('instagram.com')) {
+        const m = url.match(/\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
+        if (m) {
+          status.textContent = 'Instagram';
+          const kind = m[1] === 'reels' ? 'reel' : m[1];
+          const iframe = document.createElement('iframe');
+          iframe.className = 'tall';
+          iframe.src = `https://www.instagram.com/${kind}/${m[2]}/embed`;
+          iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+          iframe.allow = 'autoplay; encrypted-media';
+          playerBox.appendChild(iframe);
+          return;
+        }
+      }
+
+      // Direct audio URL (MP3 / WAV / M4A / OGG)
+      status.textContent = 'MP3 مباشر';
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.autoplay = true;
+      audio.src = url;
+      audio.addEventListener('error', () => {
+        const err = document.createElement('p');
+        err.className = 'err';
+        err.textContent = 'تعذر تشغيل الرابط مباشرة. تأكد أنه رابط ملف صوت مباشر (.mp3 / .m4a / .wav).';
+        playerBox.appendChild(err);
+      });
+      playerBox.appendChild(audio);
+    }
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      playUrl(urlInput.value);
+    });
+
+    localFile.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      status.textContent = 'ملف محلي';
+      playerBox.innerHTML = '';
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.autoplay = true;
+      audio.src = URL.createObjectURL(file);
+      const name = document.createElement('p');
+      name.className = 'msg';
+      name.textContent = file.name;
+      playerBox.appendChild(name);
+      playerBox.appendChild(audio);
+    });
+  </script>
+</body>
+</html>
